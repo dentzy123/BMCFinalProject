@@ -14,6 +14,7 @@ class _LoginScreenState extends State<LoginScreen> {
   // 3. Create a GlobalKey for the Form
   final _formKey = GlobalKey<FormState>();
   bool _isLoading = false;
+  bool _isPasswordVisible = false;
   // 4. Create TextEditingControllers
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
@@ -126,10 +127,20 @@ class _LoginScreenState extends State<LoginScreen> {
                 // 8. The Password Text Field
                 TextFormField(
                   controller: _passwordController, // 9. Link the controller
-                  obscureText: true, // 10. This hides the password
-                  decoration: const InputDecoration(
+                  obscureText: !_isPasswordVisible, // 10. Toggle visibility
+                  decoration: InputDecoration(
                     labelText: 'Password',
-                    border: OutlineInputBorder(),
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        _isPasswordVisible ? Icons.visibility : Icons.visibility_off,
+                      ),
+                      onPressed: () {
+                        setState(() {
+                          _isPasswordVisible = !_isPasswordVisible;
+                        });
+                      },
+                    ),
                   ),
                   // 11. Validator function
                   validator: (value) {

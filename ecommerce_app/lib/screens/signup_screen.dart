@@ -1,6 +1,6 @@
-import 'package:ecommerce_app/screens/login_screen.dart';   
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 // 1. Create a StatefulWidget
 class SignUpScreen extends StatefulWidget {
@@ -15,10 +15,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
   // 3. Create a GlobalKey for the Form
   final _formKey = GlobalKey<FormState>();
   bool _isLoading = false;
+  bool _isPasswordVisible = false;
   // 4. Create TextEditingControllers
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   // 5. Clean up controllers when the widget is removed
   @override
   void dispose() {
@@ -38,12 +40,33 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
     try {
       // 1. This is the Firebase command to CREATE a user
+      final UserCredential userCredential =
       await _auth.createUserWithEmailAndPassword(
         email: _emailController.text.trim(),
         password: _passwordController.text.trim(),
       );
-      
-      // 2. AuthWrapper will auto-navigate to HomeScreen.
+
+      // 2. After creating the user, save their info to Firestore
+      if (userCredential.user != null) {
+        // 3. Create a document in a 'users' collection
+        //    We use the user's unique UID as the document ID
+        await _firestore.collection('users').doc(userCredential.user!.uid).set({
+          'email': _emailController.text.trim(),
+          'role': 'user', // 4. Set the default role to 'user'
+          'createdAt': FieldValue.serverTimestamp(), // For our records
+        });
+      }
+
+      // Show success message
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Account created successfully!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+
+      // Pop the signup screen to return to the previous screen (AuthWrapper will handle navigation to HomeScreen)
+      Navigator.of(context).pop();
 
     } on FirebaseAuthException catch (e) {
       // 3. Handle specific sign-up errors
@@ -53,7 +76,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
       } else if (e.code == 'email-already-in-use') {
         message = 'An account already exists for that email.';
       }
-      
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(message),
@@ -113,10 +136,20 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 // Password field
                 TextFormField(
                   controller: _passwordController,
-                  obscureText: true,
-                  decoration: const InputDecoration(
+                  obscureText: !_isPasswordVisible,
+                  decoration: InputDecoration(
                     labelText: 'Password',
-                    border: OutlineInputBorder(),
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        _isPasswordVisible ? Icons.visibility : Icons.visibility_off,
+                      ),
+                      onPressed: () {
+                        setState(() {
+                          _isPasswordVisible = !_isPasswordVisible;
+                        });
+                      },
+                    ),
                   ),
                   validator: (value) {
                     if (value == null || value.isEmpty) {
@@ -139,13 +172,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   onPressed: _isLoading ? null : _signUp,
                   child: _isLoading
                       ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                            strokeWidth: 2,
-                          ),
-                        )
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                      strokeWidth: 2,
+                    ),
+                  )
                       : const Text('Sign Up'),
                 ),
 
@@ -154,7 +187,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 // Navigate back to Login
                 TextButton(
                   onPressed: () {
-                    // Close SignUp and reveal Login (AuthWrapper remains)
                     Navigator.of(context).pop();
                   },
                   child: const Text("Already have an account? Login"),

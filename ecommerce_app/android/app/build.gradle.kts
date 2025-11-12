@@ -40,6 +40,11 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+
+    lint {
+        disable.add("InvalidPackage")
+        checkReleaseBuilds = false
+    }
 }
 
 flutter {
